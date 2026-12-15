@@ -1,0 +1,26 @@
+name: QNX IPC Guard
+description: Find QNX message-passing bugs before they hang a device
+inputs:
+  path:
+    description: File or folder to check
+    default: .
+  sarif:
+    description: Where to write the SARIF report
+    default: ipc-guard.sarif
+  fail-on:
+    description: error, warning or never
+    default: error
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with: { distribution: temurin, java-version: '17' }
+    - shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/ipc-guard"
+        javac --release 17 -d "$RUNNER_TEMP/ipc-guard" "$GITHUB_ACTION_PATH"/src/ipcguard/*.java
+        java -cp "$RUNNER_TEMP/ipc-guard" ipcguard.Main --sarif "$SARIF" --fail-on "$FAIL_ON" "$CHECK_PATH"
+      env:
+        SARIF: ${{ inputs.sarif }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        CHECK_PATH: ${{ inputs.path }}
