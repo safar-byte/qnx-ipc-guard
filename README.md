@@ -94,6 +94,23 @@ sh run_demo.sh fixed
 
 `run_demo.sh` prints the thread states with `pidin`, so you can see who is blocked and on whom.
 
+### Run on QNX 8.0
+
+The samples were built with `qcc` and run as root on a QNX 8.0 x86_64 virtual machine (`mkqnximage --type=vbox`, VirtualBox).
+The full, unedited output is in [docs/qnx-run.txt](docs/qnx-run.txt).
+
+Buggy version, two seconds after the unsafe request:
+
+```
+     pid tid name                         prio STATE          Blocked
+  532504   1 ./buggy/pump                  10r REPLY          544793
+  544793   1 ./buggy/alarm                 10r SEND           532504
+  565274   1 ./buggy/nurse                 10r REPLY          532504
+```
+
+The nurse station waits on the pump for a reply that never comes (IPC001), while the pump and the alarm wait on each other (IPC005).
+In the fixed version the nurse station prints `pump refused` and exits, and the pump and alarm go back to `RECEIVE`.
+
 ## How it works
 
 1. A small C reader splits each file into functions and statements. It ignores unknown types, so it works without QNX headers.

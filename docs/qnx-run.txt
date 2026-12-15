@@ -1,0 +1,65 @@
+QNX IPC Guard: sample programs run on QNX 8.0
+==============================================
+
+Date:      15 December 2026
+Target:    QNX 8.0 x86_64 virtual machine built with mkqnximage (--type=vbox),
+           run in VirtualBox 7.2 on a Windows 11 host
+Toolchain: QNX SDP 8.0, qcc 12.2.0, target gcc_ntox86_64 (make in samples/)
+User:      root, on the VM console
+
+How it was run
+- The programs from samples/out/gcc_ntox86_64 and run_demo.sh were built into
+  the image's data partition (mkqnximage local/snippets/data_files.custom) as
+  /data/home/root/demo. The VM's network was not used.
+- On the VM console, from /data/home/root/demo:
+      sh run_demo.sh buggy
+      sh run_demo.sh fixed
+  with output sent to the VM's serial port (/dev/ser1), which VirtualBox
+  wrote to a file on the host.
+- Everything below the line is that file, unedited.
+
+What it shows
+- buggy: after the unsafe request the nurse is REPLY-blocked on the pump
+  (IPC001: it never gets a reply). The pump is REPLY-blocked on the alarm and
+  the alarm is SEND-blocked on the pump (IPC005: the circle). All three stay
+  stuck until run_demo.sh kills them.
+- fixed: the nurse prints "pump refused" at once and exits. The pump and the
+  alarm are back in RECEIVE, waiting for the next message. The "pump refused"
+  line is mixed with the alarm's line because both programs wrote to the same
+  serial port at the same moment.
+
+------------------------------------------------------------------------------
+=== uname -a
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+=== id
+uid=0(root) gid=0(root) groups=0(root)
+=== sh run_demo.sh buggy
+pump: ready
+alarm: ready
+--- safe request
+nurse: asking for 120 ml/h
+nurse: pump confirmed 120 ml/h
+--- unsafe request
+nurse: asking for 900 ml/h
+pump: rejected unsafe rate 900
+--- thread states two seconds later
+     pid tid name                         prio STATE          Blocked                     
+  532504   1 ./buggy/pump                  10r REPLY          544793                      
+  544793   1 ./buggy/alarm                 10r SEND           532504                      
+  565274   1 ./buggy/nurse                 10r REPLY          532504                      
+=== sh run_demo.sh fixed
+pump: ready
+alarm: ready
+--- safe request
+nurse: asking for 120 ml/h
+nurse: pump confirmed 120 ml/h
+--- unsafe request
+nurse: asking for 900 ml/h
+pump: rejected unsafe rate 900
+nurse: pump refusedalarm: unsafe rate 900 requested, pump is at 120
+: Result too large
+--- thread states two seconds later
+     pid tid name                         prio STATE          Blocked                     
+  630808   1 ./fixed/pump                  10r RECEIVE        1                           
+  643097   1 ./fixed/alarm                 10r RECEIVE        1                           
+=== done
